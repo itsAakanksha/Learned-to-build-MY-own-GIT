@@ -133,9 +133,15 @@ function listTree() {
       i = shaStart + 20;
     }
 
-    entries.forEach(entry => {
-      process.stdout.write(`${entry.mode} blob ${entry.sha}\t${entry.name}\n`);
-    });
+    if (flag === "--name-only") {
+      entries.forEach(entry => {
+        process.stdout.write(`${entry.name}\n`);
+      });
+    } else {
+      entries.forEach(entry => {
+        process.stdout.write(`${entry.mode} blob ${entry.sha}\t${entry.name}\n`);
+      });
+    }
 
   } catch (err) {
     console.error("Error reading tree object:", err.message);
