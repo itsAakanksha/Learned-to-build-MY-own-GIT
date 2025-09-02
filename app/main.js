@@ -235,27 +235,18 @@ function writeTree() {
 }
 
 function commitTree() {
-  const treeSha = process.argv[3];
-  const parentSha = process.argv[4];
-  const commitMessage = process.argv[5];
+  const sha = process.argv[3];
+  const commitSHA = process.argv[5];
+  const commitMessage = process.argv[7];
 
-  let lines = [
-    `tree ${treeSha}\n`,
-  ];
+  Buffer.concat([
 
-  if (parentSha) {
-    lines.push(`parent ${parentSha}\n`);
-  }
-
-  const author = "Aakanksha Kumari <aakanksha@gmail.com>";
-  const timestamp = Math.floor(Date.now() / 1000);
-  const timezone = "+0000";
-
-  lines.push(`author ${author} ${timestamp} ${timezone}\n`);
-  lines.push(`committer ${author} ${timestamp} ${timezone}\n`);
-  lines.push(`\n${commitMessage}\n`);
-
-  const commitContentBuffer = Buffer.from(lines.join(""));
+    Buffer.from(`tree ${sha}\n`),
+    Buffer.from(`parent ${commitSHA}\n`),
+    Buffer.from(`author Aakanksha Kumari <aakanksha@gmail.com> ${Date.now()} +0000\n`),
+    Buffer.from(`committer Aakanksha Kumari <aakanksha@gmail.com> ${Date.now()} +0000\n`),
+    Buffer.from(`message ${commitMessage}\n`),
+  ]);
 
   const header = `commit ${commitContentBuffer.length}\0`;
   const data = Buffer.concat([Buffer.from(header), commitContentBuffer]);
