@@ -1,6 +1,7 @@
 const fs = require("fs");
 const path = require("path");
 const zlib = require("zlib");
+const crypto = require("crypto");
 
 // You can use print statements as follows for debugging, they'll be visible when running tests.
 // console.error("Logs from your program will appear here!");
@@ -11,8 +12,12 @@ const command = process.argv[2];
 switch (command) {
   case "init":
     createGitDirectory();
+    break;
   case "cat-file":
     readBlobObject();
+    break;
+  case "hash-object":
+    hashObject();
     break;
   default:
     throw new Error(`Unknown command ${command}`);
@@ -45,4 +50,40 @@ function readBlobObject() {
   } catch (err) {
     console.error("Error reading blob object:", err.message);
   }
+}
+
+function hashObject() {
+  let flag = process.argv[3];
+  let filePath = process.argv[4];
+  if (!filePath) {
+   filePath = flag;
+   flag = null;
+  }
+   filePath = path.resolve(process.cwd(), filePath);
+
+  if(!fs.existsSync(filePath)){
+    throw new Error(`could not open '${filePath}' for reading: No such file or directory`);
+  }
+  
+    let contents = fs.readFileSync(filePath); 
+    contents = Buffer.from(contents.toString().replace(/\r\n/g, "\n"));
+  const fileLength = contents.length;
+  const header = Buffer.from(`blob ${fileLength}\0`);
+  const blobBuffer = Buffer.concat([header, contents]);
+
+  const hash = crypto.createHash("sha1").update(blobBuffer).digest("hex");
+
+  if(flag && flag === "-w"){
+    const folder = hash.slice(0, 2);
+    const file = hash.slice(2);
+    const folderPath = path.join(process.cwd(), ".git", "objects", folder);
+
+    if (!fs.existsSync(folderPath)) {
+      fs.mkdirSync(folderPath);
+    }
+    fs.writeFileSync(path.join(folderPath, file), zlib.deflateSync(blobBuffer));
+  }
+
+  process.stdout.write(hash)
+
 }
