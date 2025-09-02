@@ -19,6 +19,9 @@ switch (command) {
   case "hash-object":
     hashObject();
     break;
+  case "ls-tree":
+    listTree();
+    break;
   default:
     throw new Error(`Unknown command ${command}`);
 }
@@ -64,7 +67,7 @@ function hashObject() {
   if(!fs.existsSync(filePath)){
     throw new Error(`could not open '${filePath}' for reading: No such file or directory`);
   }
-  
+
     let contents = fs.readFileSync(filePath); 
     contents = Buffer.from(contents.toString().replace(/\r\n/g, "\n"));
   const fileLength = contents.length;
@@ -86,4 +89,55 @@ function hashObject() {
 
   process.stdout.write(hash)
 
+}
+
+
+function listTree() {
+  let flag = process.argv[3];
+  let hash = process.argv[4];
+  if (!hash && flag === "--name-only") return;
+  if (!hash) {
+    hash = flag;
+    flag = null;
+  }
+
+  const folder = hash.substring(0, 2);
+  const file = hash.substring(2);
+  const filePath = path.join(process.cwd(), ".git", "objects", folder, file);
+
+  if (!fs.existsSync(filePath)) {
+    console.error("Error: file does not exist");
+    return;
+  }
+
+  try {
+    const compressed = fs.readFileSync(filePath);
+    const decompressed = zlib.inflateSync(compressed);
+
+    const headerEnd = decompressed.indexOf(0);
+    let i = headerEnd + 1;
+    const entries = [];
+
+    while (i < decompressed.length) {
+      const modeEnd = decompressed.indexOf(0x20, i);
+      const mode = decompressed.slice(i, modeEnd).toString();
+
+      const nameEnd = decompressed.indexOf(0x00, modeEnd + 1);
+      const name = decompressed.slice(modeEnd + 1, nameEnd).toString();
+
+      const shaStart = nameEnd + 1;
+      const sha = decompressed.slice(shaStart, shaStart + 20).toString("hex");
+
+      entries.push({ mode, name, sha });
+
+      i = shaStart + 20;
+    }
+
+    entries.forEach(entry => {
+      process.stdout.write(`${entry.mode} blob ${entry.sha}\t${entry.name}\n`);
+    });
+
+  } catch (err) {
+    console.error("Error reading tree object:", err.message);
+  }
 }
