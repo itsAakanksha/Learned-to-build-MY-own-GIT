@@ -22,6 +22,9 @@ switch (command) {
   case "ls-tree":
     listTree();
     break;
+  case "write-tree":
+    writeTree();
+    break;
   default:
     throw new Error(`Unknown command ${command}`);
 }
@@ -146,4 +149,84 @@ function listTree() {
   } catch (err) {
     console.error("Error reading tree object:", err.message);
   }
+}
+
+function writeTree() {
+
+  function writeFileBlob(filePath) {
+    const contents = fs.readFileSync(filePath);
+    const length = contents.length;
+
+    const header = Buffer.from(`blob ${length}\0`);
+    const blobBuffer = Buffer.concat([header, contents]);
+    const hash = crypto.createHash("sha1").update(blobBuffer).digest("hex");
+
+    const folder = hash.slice(0, 2);
+    const file = hash.slice(2);
+    const folderPath = path.join(process.cwd(), ".git", "objects", folder);
+    if (!fs.existsSync(folderPath)) {
+      fs.mkdirSync(folderPath);
+    }
+    fs.writeFileSync(path.join(folderPath, file), zlib.deflateSync(blobBuffer));
+    return hash;
+  }
+
+  function recursiveCreateTree(basePath) {
+    const dirContents = fs.readdirSync(basePath);
+    const result = [];
+    for (const content of dirContents) {
+      if (content === ".git") continue;
+
+      const currentPath = path.join(basePath, content);
+      const stat = fs.statSync(currentPath);
+
+      if (stat.isDirectory()) {
+        const sha = recursiveCreateTree(currentPath);
+        if (sha) {
+          result.push({
+            mode: "40000",
+            basename: path.basename(currentPath),
+            sha,
+          });
+        }
+      } else if (stat.isFile()) {
+        const sha = writeFileBlob(currentPath);
+        result.push({
+          mode: "100644",
+          basename: path.basename(currentPath),
+          sha,
+        });
+      }
+    }
+
+    const treeData = result.reduce((acc, current) => {
+      const { mode, basename, sha } = current;
+      return Buffer.concat([
+        acc,
+        Buffer.from(`${mode} ${basename}\0`),
+        Buffer.from(sha, "hex"),
+      ]);
+    }, Buffer.alloc(0));
+
+    const tree = Buffer.concat([
+      Buffer.from(`tree ${treeData.length}\0`),
+      treeData,
+    ]);
+
+    const hash = crypto.createHash("sha1").update(tree).digest("hex");
+    const folder = hash.slice(0, 2);
+    const file = hash.slice(2);
+
+    const treeFolderPath = path.join(process.cwd(), ".git", "objects", folder);
+
+    if (!fs.existsSync(treeFolderPath)) {
+      fs.mkdirSync(treeFolderPath);
+    }
+    fs.writeFileSync(path.join(treeFolderPath, file), zlib.deflateSync(tree));
+
+    return hash;
+  }
+
+  const sha = recursiveCreateTree(process.cwd());
+  process.stdout.write(sha);
 }
