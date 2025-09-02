@@ -27,7 +27,7 @@ switch (command) {
     break;
   case "commit-tree":
     commitTree();
-    break
+    break;
   default:
     throw new Error(`Unknown command ${command}`);
 }
@@ -235,17 +235,17 @@ function writeTree() {
 }
 
 function commitTree() {
-  const sha = process.argv[3];
-  const commitSHA = process.argv[5];
+  const treeSha = process.argv[3];
+  const parentSha = process.argv[5];
   const commitMessage = process.argv[7];
 
-  Buffer.concat([
-
-    Buffer.from(`tree ${sha}\n`),
-    Buffer.from(`parent ${commitSHA}\n`),
-    Buffer.from(`author Aakanksha Kumari <aakanksha@gmail.com> ${Date.now()} +0000\n`),
-    Buffer.from(`committer Aakanksha Kumari <aakanksha@gmail.com> ${Date.now()} +0000\n`),
-    Buffer.from(`message ${commitMessage}\n`),
+  // Store the buffer concat result
+  const commitContentBuffer = Buffer.concat([
+    Buffer.from(`tree ${treeSha}\n`),
+    Buffer.from(`parent ${parentSha}\n`),
+    Buffer.from(`author Aakanksha Kumari <aakanksha@gmail.com> ${Math.floor(Date.now() / 1000)} +0000\n`),
+    Buffer.from(`committer Aakanksha Kumari <aakanksha@gmail.com> ${Math.floor(Date.now() / 1000)} +0000\n`),
+    Buffer.from(`\n${commitMessage}\n`),
   ]);
 
   const header = `commit ${commitContentBuffer.length}\0`;
