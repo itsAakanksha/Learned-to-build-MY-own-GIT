@@ -25,6 +25,9 @@ switch (command) {
   case "write-tree":
     writeTree();
     break;
+  case "commit-tree":
+    commitTree();
+    break
   default:
     throw new Error(`Unknown command ${command}`);
 }
@@ -62,24 +65,24 @@ function hashObject() {
   let flag = process.argv[3];
   let filePath = process.argv[4];
   if (!filePath) {
-   filePath = flag;
-   flag = null;
+    filePath = flag;
+    flag = null;
   }
-   filePath = path.resolve(process.cwd(), filePath);
+  filePath = path.resolve(process.cwd(), filePath);
 
-  if(!fs.existsSync(filePath)){
+  if (!fs.existsSync(filePath)) {
     throw new Error(`could not open '${filePath}' for reading: No such file or directory`);
   }
 
-    let contents = fs.readFileSync(filePath); 
-    contents = Buffer.from(contents.toString().replace(/\r\n/g, "\n"));
+  let contents = fs.readFileSync(filePath);
+  contents = Buffer.from(contents.toString().replace(/\r\n/g, "\n"));
   const fileLength = contents.length;
   const header = Buffer.from(`blob ${fileLength}\0`);
   const blobBuffer = Buffer.concat([header, contents]);
 
   const hash = crypto.createHash("sha1").update(blobBuffer).digest("hex");
 
-  if(flag && flag === "-w"){
+  if (flag && flag === "-w") {
     const folder = hash.slice(0, 2);
     const file = hash.slice(2);
     const folderPath = path.join(process.cwd(), ".git", "objects", folder);
@@ -229,4 +232,43 @@ function writeTree() {
 
   const sha = recursiveCreateTree(process.cwd());
   process.stdout.write(sha);
+}
+
+function commitTree() {
+  const treeSha = process.argv[3];
+  const parentSha = process.argv[4];
+  const commitMessage = process.argv[5];
+
+  let lines = [
+    `tree ${treeSha}\n`,
+  ];
+
+  if (parentSha) {
+    lines.push(`parent ${parentSha}\n`);
+  }
+
+  const author = "Aakanksha Kumari <aakanksha@gmail.com>";
+  const timestamp = Math.floor(Date.now() / 1000);
+  const timezone = "+0000";
+
+  lines.push(`author ${author} ${timestamp} ${timezone}\n`);
+  lines.push(`committer ${author} ${timestamp} ${timezone}\n`);
+  lines.push(`\n${commitMessage}\n`);
+
+  const commitContentBuffer = Buffer.from(lines.join(""));
+
+  const header = `commit ${commitContentBuffer.length}\0`;
+  const data = Buffer.concat([Buffer.from(header), commitContentBuffer]);
+
+  const hash = crypto.createHash("sha1").update(data).digest("hex");
+  const folder = hash.slice(0, 2);
+  const file = hash.slice(2);
+
+  const folderPath = path.join(process.cwd(), ".git", "objects", folder);
+  if (!fs.existsSync(folderPath)) {
+    fs.mkdirSync(folderPath);
+  }
+  fs.writeFileSync(path.join(folderPath, file), zlib.deflateSync(data));
+
+  process.stdout.write(hash);
 }
